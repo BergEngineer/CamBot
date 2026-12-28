@@ -1,6 +1,6 @@
 # CamBot
-<img width="1448" height="1086" alt="ChatGPT Image 21 ago 2026, 11_55_34" src="https://github.com/user-attachments/assets/eb6d8c7a-aa45-4617-9548-d9d266256e7a" />
-
+<img width="1448" height="1086" alt="CamBot_cover_duo" src="https://github.com/user-attachments/assets/da87298f-5750-466d-9eb3-9fd81f959c9a" />
+<img width="1448" height="1086" alt="CamBot_vision_ball" src="https://github.com/user-attachments/assets/62e98b5d-9ced-4527-8e2f-8528f74b7b1f" />
 
 
 CamBot is an autonomous robot powered by computer vision using the OpenMV camera. The system processes visual input in real time — detecting objects, tracking targets, and making navigation decisions onboard without relying on external computation. Built with OpenMV MicroPython, the project explores embedded machine vision as the primary sense.
