@@ -16,6 +16,16 @@ class NavigatorTest(unittest.TestCase):
  def test_real_embedded_logits(self):
   z=n.infer([63]*(n.WIDTH*n.HEIGHT));self.assertEqual(len(z),8);p=n.clearance_scores([63]*(n.WIDTH*n.HEIGHT));self.assertTrue(all(0<=v<=1 for v in p))
   self.assertNotEqual(z,n.infer([i%128 for i in range(n.WIDTH*n.HEIGHT)]))
+ def test_fast_kernel_exact_parity(self):
+  f=n.FastInference();r=random.Random(441)
+  cases=[[0]*320,[127]*320,[i%128 for i in range(320)]]
+  cases += [[r.randrange(128) for _ in range(320)] for _ in range(256)]
+  for x in cases:self.assertEqual(f(x),n.infer(x))
+  for x in ([0]*319,[128]*320,[-1]*320):
+   with self.assertRaises(ValueError):f(x)
+ def test_backend_self_test_fallback(self):
+  with patch.object(n,'HAVE_VIPER',True),patch.object(n,'FastInference',lambda:lambda x:[0]*8):
+   fn,name=n.select_inference();self.assertIs(fn,n.infer);self.assertEqual(name,'reference')
  def test_flow_static_or_blank(self):
   flat=[100]*(n.FLOW_W*n.FLOW_H);self.assertEqual(n.expansion_warning(flat,flat),(False,0))
  def test_flow_outward(self):

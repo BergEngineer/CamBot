@@ -71,6 +71,28 @@ measurement. The model's probabilities are not calibrated safety guarantees.
    robot rotates by one-wheel pulses, which still move the chassis and can
    collide with an unseen obstacle; a camera alone cannot ensure safety.
 
+## Performance update: fast inference
+
+The default OpenMV path uses MicroPython's [Viper native emitter](https://docs.micropython.org/en/v1.28.0/reference/speed_python.html)
+for the first layer's signed multiply-accumulate loop. Procedural routes are
+computed once at startup and cached as 16-bit offsets/signs (10,240 bytes of
+additional runtime RAM, plus 576 bytes of input/accumulator buffers), not as a
+stored dense weight matrix. The 4,904-byte learned model is unchanged, as are the
+classification thresholds, optical expansion veto and motor pulse limits. The
+potentially wide quantization intermediate remains in regular Python to avoid
+32-bit overflow. The native backend checks exact logits on three input vectors
+at startup and falls back to the reference backend if the check fails. Set
+`FAST_INFERENCE = False` to compare against the original implementation.
+
+The observation loop no longer waits an artificial 100 ms per frame. Serial
+logging occurs at most twice per second by default. In OpenMV IDE look for
+`backend=viper`, `ai_ms` (inference including softmax) and `fps` (whole loop).
+Measure in observe mode with motors disconnected; drive-mode FPS also includes
+intentional motor pulse/settling time. 259 desktop vectors match the original
+integer logits exactly using the kernel's portable execution; ARMv7E-M Viper
+cross-compilation passes. Actual device FPS and native execution parity beyond
+the startup check remain to be measured on the board.
+
 ## Reproducible research results (desktop, synthetic scenes only)
 
 The simulator renders randomized box/wall/floor geometry with changing camera

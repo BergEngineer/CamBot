@@ -4,6 +4,20 @@ No ToF, lidar, cloud, external library or secondary processor during inference.
 Read docs/Neural_Navigator.md before enabling motor power.
 """
 import math
+from array import array
+try:
+    import micropython
+    HAVE_VIPER = True  # Viper is a compiler directive, not necessarily a module attribute
+except ImportError:
+    # Desktop parity tests execute the same integer kernel with checked arrays.
+    class _DesktopEmitter:
+        @staticmethod
+        def viper(fn): return fn
+    micropython = _DesktopEmitter()
+    HAVE_VIPER = False
+    def ptr8(obj): return obj
+    def ptr16(obj): return obj
+    def ptr32(obj): return obj
 
 # Observe safely with wheels disconnected first; after physical calibration,
 # change MODE to 'drive' and PINOUT_CONFIRMED to True. Never run unattended.
@@ -23,6 +37,8 @@ SETTLE_MS = 70
 SIDE_SCORE = .65
 FLOW_W = 32
 FLOW_H = 24
+FAST_INFERENCE = True  # Viper on OpenMV; reference fallback if self-test fails
+LOG_INTERVAL_MS = 500  # avoid flooding the IDE serial terminal
 
 # BEGIN GENERATED MODEL
 WIDTH = 20
@@ -66,6 +82,10 @@ def infer(x):
                     dots[code]=dot
                 value += -dot if route>>31 else dot
             acc[j]=value
+    return _finish(acc)
+
+
+def _finish(acc):
     h=[min(127,(max(0,v)*MULTIPLIER+(1<<23))>>24) for v in acc]
     result=[]
     for c in range(8):
@@ -75,8 +95,72 @@ def infer(x):
     return result
 
 
-def clearance_scores(x):
-    logits=infer(x);top=max(logits)
+
+@micropython.viper
+def _tile_kernel(inputs, pool, routes, accum):
+    # Native 32-bit multiply-accumulate; quantization stays in Python, where
+    # the potentially >32-bit multiplier intermediate remains exact.
+    # All buffers and offsets are validated by FastInference before use.
+    x=ptr8(inputs);w=ptr8(pool);r=ptr16(routes);a=ptr32(accum)
+    for j in range(64):
+        value=int(a[j])
+        for k in range(40):
+            start=k*8
+            for term in range(2):
+                route=int(r[(j*40+k)*2+term])
+                off=route&32767
+                dot=0
+                for t in range(8):
+                    # Convert unsigned byte to signed INT8 without branching.
+                    v=((int(w[off+t])+128)&255)-128
+                    dot+=v*int(x[start+t])
+                if route&32768:
+                    value-=dot
+                else:
+                    value+=dot
+        a[j]=value
+
+
+class FastInference:
+    """Cache procedural routes once (10,240 B RAM), never expand dense weights."""
+    def __init__(self):
+        if WIDTH*HEIGHT!=320 or HIDDEN!=64 or len(BIAS0)!=64:
+            raise ValueError('unsupported fast kernel dimensions')
+        codes=len(POOL)//8
+        if len(POOL)%8 or not codes or codes>4096 or codes&(codes-1):
+            raise ValueError('unsupported pool size')
+        self.routes=array('H',(0 for _ in range(5120)))
+        self.accum=array('i',BIAS0)
+        if len(self.accum)!=64 or len(self.routes)!=5120:
+            raise ValueError('invalid native buffers')
+        for i in range(len(self.routes)):
+            route=hash32(SEED,i)
+            self.routes[i]=((route&(codes-1))*8)|((route>>31)<<15)
+        self.inputs=bytearray(320)
+
+    def __call__(self,x):
+        if len(x)!=320 or any(v<0 or v>127 for v in x):
+            raise ValueError('expected 320 quantized pixels (0..127)')
+        for i in range(320):self.inputs[i]=x[i]
+        for j in range(64):self.accum[j]=BIAS0[j]
+        _tile_kernel(self.inputs,POOL,self.routes,self.accum)
+        return _finish(self.accum)
+
+
+def select_inference():
+    if FAST_INFERENCE and HAVE_VIPER:
+        try:
+            fast=FastInference()
+            for x in ([0]*320,[127]*320,[(i*73+19)%128 for i in range(320)]):
+                if fast(x)!=infer(x):raise RuntimeError('integer parity mismatch')
+            return fast,'viper'
+        except Exception as exc:
+            print('Fast inference unavailable:',exc)
+    return infer,'reference'
+
+
+def clearance_scores(x, inference=infer):
+    logits=inference(x);top=max(logits)
     ex=[math.exp((z-top)*OUTPUT_SCALE) for z in logits];total=sum(ex)
     return tuple(sum(ex[i] for i in range(8) if i & (1<<j))/total for j in range(3))
 
@@ -200,13 +284,15 @@ def run():
     if MODE not in ('observe','drive'):raise ValueError('MODE must be observe or drive')
     motor=None
     try:
+        inference,backend=select_inference()
         if MODE=='drive':motor=Motors()
         sensor.reset();sensor.set_pixformat(sensor.GRAYSCALE);sensor.set_framesize(sensor.QVGA)
         sensor.set_vflip(VFLIP);sensor.set_hmirror(HMIRROR);sensor.skip_frames(time=1500)
         # Leave automatic exposure enabled; normalize only through training. Do
         # not hard-code exposure settings from the RGB thresholding demo.
         nav=Navigator();clock=time.clock();prev=None;last='stop';identical=0
-        print('CamBot Neural Navigator |',MODE,'| NO ToF | experimental')
+        print('CamBot Neural Navigator |',MODE,'| NO ToF | experimental |',backend)
+        last_log=time.ticks_ms()
         while True:
             if motor:motor.stop()  # no motion during capture or inference
             clock.tick();img=sensor.snapshot()
@@ -217,7 +303,9 @@ def run():
             elif last in ('forward','left','right') or identical>=3:
                 identical+=1
             valid=(max(raw)-min(raw)>=12 and min(raw)<240 and max(raw)>15 and identical<3)
-            scores=clearance_scores([v*127//255 for v in raw]) if valid else None
+            start_ai=time.ticks_us()
+            scores=clearance_scores([v*127//255 for v in raw],inference) if valid else None
+            ai_ms=time.ticks_diff(time.ticks_us(),start_ai)/1000
             looming,quality=expansion_warning(prev,flow) if last=='forward' and valid else (False,0)
             action=nav.choose(scores,valid,looming)
             if scores is not None:
@@ -226,13 +314,16 @@ def run():
                     img.draw_rectangle(x,0,bw-1,img.height()-1,color=255 if p>=FORWARD_SCORE else 90,thickness=1)
                     img.draw_string(x+4,15,'%d%%'%int(p*100),color=255)
             img.draw_string(2,2,'%s%s'%(action,' FLOW!' if looming else ''),color=255)
-            print('action=%s clear=%s flow_vectors=%d fps=%.1f'%(action,scores,quality,clock.fps()))
+            now=time.ticks_ms()
+            if time.ticks_diff(now,last_log)>=LOG_INTERVAL_MS:
+                print('action=%s clear=%s flow_vectors=%d fps=%.1f ai_ms=%.1f backend=%s'%(action,scores,quality,clock.fps(),ai_ms,backend))
+                last_log=now
             prev=flow
             # Flow is compared only after an ACTUAL forward pulse; never fake
             # motion in observation mode. Observe still displays proposed action.
             last=action if motor else 'stop'
             if motor:motor.pulse(action)
-            else:time.sleep_ms(100)
+            # No artificial observation delay; motor pulse timing unchanged.
     finally:
         if motor:motor.stop()
 
