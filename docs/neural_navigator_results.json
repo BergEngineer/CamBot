@@ -1,0 +1,41 @@
+{
+  "scope": "synthetic randomly generated static monocular scenes; no physical validation, trajectory or collision benchmark",
+  "train_count": 16000,
+  "validation_count": 2000,
+  "test_count": 4000,
+  "pool": 4096,
+  "seednet_bytes": 4904,
+  "dense_bytes": 21284,
+  "seednet": {
+    "mask_accuracy": 0.6975,
+    "sector_accuracy": 0.8215,
+    "confident_clear_count": 676,
+    "unsafe_confident_clear": 24,
+    "blocked_sector_count": 3691,
+    "forward_confident_clear": 250,
+    "forward_false_clear": 9,
+    "forward_blocked_count": 1155
+  },
+  "dense": {
+    "mask_accuracy": 0.6865,
+    "sector_accuracy": 0.81425,
+    "confident_clear_count": 406,
+    "unsafe_confident_clear": 12,
+    "blocked_sector_count": 3691,
+    "forward_confident_clear": 167,
+    "forward_false_clear": 5,
+    "forward_blocked_count": 1155
+  },
+  "exact_runtime_matches": 4000,
+  "validation_threshold": 0.97,
+  "seednet_validation": {
+    "mask_accuracy": 0.7055,
+    "sector_accuracy": 0.819,
+    "confident_clear_count": 310,
+    "unsafe_confident_clear": 11,
+    "blocked_sector_count": 1847,
+    "forward_confident_clear": 107,
+    "forward_false_clear": 3,
+    "forward_blocked_count": 588
+  }
+}

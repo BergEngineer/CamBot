@@ -30,6 +30,18 @@ _*KEY FEATURES:*_
 
 CamBot can be easily programmed to do different tasks. Now you can find basic software for color recognition, visual target following and autonomous exploration (ALPHA).
 
+### Neural Navigator (experimental camera-only AI)
+
+[CamBot Neural Navigator](src/CamBot_Neural_Navigator.py) uses a trained
+[SeedNet](https://github.com/BergEngineer/SeedNet) neural model and sparse optical
+flow to choose forward, left, right or exploratory turning from **camera images
+alone**, without ToF. The model was tested on 4,000 held-out synthetic scenes
+and stores 76.96% less model data than a same-width dense INT8 control.
+The default observation mode displays predictions without motor commands.
+Physical obstacle-avoidance validation on the H7 Plus is pending; read the
+[safety, setup and reproducibility guide](docs/Neural_Navigator.md) before enabling motion.
+
+
 
 *EDUCATIONAL PURPOSE:*
 
