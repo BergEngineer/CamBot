@@ -34,10 +34,13 @@ CamBot can be easily programmed to do different tasks. Now you can find basic so
 
 [CamBot Neural Navigator](src/CamBot_Neural_Navigator.py) uses a trained
 [SeedNet](https://github.com/BergEngineer/SeedNet) neural model and sparse optical
-flow to choose forward, left, right or exploratory turning from **camera images
-alone**, without ToF. The model was tested on 4,000 held-out synthetic scenes
-and stores 76.96% less model data than a same-width dense INT8 control.
-The default observation mode displays predictions without motor commands.
+flow to choose normal or short forward pulses and committed exploratory turning
+from **camera images alone**, without ToF. V2 estimates near and far clearance
+separately, using a trained 27-state network. In 4,000 held-out synthetic scenes,
+46.45% met the short-step clearance threshold (2.64% false-clear among accepted
+frames at that horizon). The 6,196-byte model is unchanged by the Viper runtime
+acceleration. The default observation mode displays predictions without motor
+commands.
 Physical obstacle-avoidance validation on the H7 Plus is pending; read the
 [safety, setup and reproducibility guide](docs/Neural_Navigator.md) before enabling motion.
 

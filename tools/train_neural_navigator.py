@@ -10,8 +10,8 @@ W,H=20,16
 ANGLES=np.deg2rad([-24,0,24]); RADIUS=.065; LOOK=.30
 
 
-def scenes(seed,n,heldout=False):
- rng=np.random.default_rng(seed); X=[]; Y=[]
+def scenes(seed,n,heldout=False,return_clearance=False):
+ rng=np.random.default_rng(seed); X=[]; Y=[]; C=[]
  gx=(2*(np.arange(W)+.5)/W-1)[None,None,:]
  gy=(1-2*(np.arange(H)+.5)/H)[None,:,None]
  for off in range(0,n,256):
@@ -68,8 +68,8 @@ def scenes(seed,n,heldout=False):
   val=np.clip(val,0,255).astype(np.int32)
   features=(val*127//255).astype(np.int8).reshape(b,-1)
   masks=(clearance>LOOK).astype(np.int64)@np.array([1,2,4],np.int64)
-  X.append(features);Y.append(masks)
- return np.concatenate(X),np.concatenate(Y)
+  X.append(features);Y.append(masks);C.append(clearance)
+ return (np.concatenate(X),np.concatenate(C)) if return_clearance else (np.concatenate(X),np.concatenate(Y))
 
 
 def train(x,y,pool):
@@ -102,6 +102,8 @@ def select_threshold(p,y):
 
 def main():
  p=argparse.ArgumentParser();p.add_argument('--out',type=Path,default=Path('src/CamBot_Neural_Navigator.py'));p.add_argument('--report',type=Path,default=Path('docs/neural_navigator_results.json'));a=p.parse_args()
+ if 'def navigation_scores(' in a.out.read_text():
+  p.error('This is the historical v1 trainer. Use train_neural_navigator_v2.py for the current model, or use a v1 source file with --out.')
  x,y=scenes(20261228,16000);xv,yv=scenes(165,2000);xt,yt=scenes(166,4000,True)
  print('train masks',np.bincount(y,minlength=8),flush=True)
  dense=train(x,y,None); candidates=[]

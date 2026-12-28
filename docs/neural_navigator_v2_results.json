@@ -1,0 +1,63 @@
+{
+  "scope": "synthetic static scenes only; no physical camera or trajectories",
+  "near_horizon_m": 0.15,
+  "far_horizon_m": 0.3,
+  "train_count": 16000,
+  "validation_count": 2000,
+  "test_count": 4000,
+  "seednet_model_bytes": 6196,
+  "dense_same_shape_bytes": 22576,
+  "near_sector_accuracy": 0.8990833333333333,
+  "far_sector_accuracy": 0.8210833333333334,
+  "near_validation": {
+    "threshold": 0.95,
+    "accepted": 924,
+    "false_clear": 42,
+    "false_clear_fraction": 0.045454545454545456,
+    "truly_clear": 1640,
+    "total": 2000
+  },
+  "far_validation": {
+    "threshold": 0.95,
+    "accepted": 183,
+    "false_clear": 13,
+    "false_clear_fraction": 0.07103825136612021,
+    "truly_clear": 1412,
+    "total": 2000
+  },
+  "near_test": {
+    "threshold": 0.95,
+    "accepted": 1858,
+    "false_clear": 49,
+    "false_clear_fraction": 0.0263724434876211,
+    "truly_clear": 3341,
+    "total": 4000
+  },
+  "far_test": {
+    "threshold": 0.95,
+    "accepted": 358,
+    "false_clear": 18,
+    "false_clear_fraction": 0.05027932960893855,
+    "truly_clear": 2845,
+    "total": 4000
+  },
+  "normal_step_validation": {
+    "threshold": 1.0,
+    "accepted": 183,
+    "false_clear": 13,
+    "false_clear_fraction": 0.07103825136612021,
+    "truly_clear": 1412,
+    "total": 2000
+  },
+  "normal_step_test": {
+    "threshold": 1.0,
+    "accepted": 358,
+    "false_clear": 18,
+    "false_clear_fraction": 0.05027932960893855,
+    "truly_clear": 2845,
+    "total": 4000
+  },
+  "normal_step_near_false_validation": 2,
+  "normal_step_near_false_test": 1,
+  "exact_integer_parity_test_vectors": 128
+}

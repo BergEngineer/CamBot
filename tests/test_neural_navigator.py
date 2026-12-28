@@ -6,15 +6,24 @@ spec=importlib.util.spec_from_file_location('nav',P);n=importlib.util.module_fro
 
 class NavigatorTest(unittest.TestCase):
  def test_clear_requires_confirmation(self):
-  a=n.Navigator();self.assertEqual(a.choose((.1,.999,.1)),'confirm');self.assertEqual(a.choose((.1,.999,.1)),'forward')
- def test_uncertainty_scans_not_forward(self):
-  a=n.Navigator();self.assertEqual([a.choose((.3,.4,.3)) for _ in range(25)],['left']*12+['right']*12+['left'])
+  a=n.Navigator();self.assertEqual(a.choose((.1,.999,.1),far=(.1,.999,.1)),'confirm');self.assertEqual(a.choose((.1,.999,.1),far=(.1,.999,.1)),'forward')
+ def test_near_only_creep_and_confirm(self):
+  a=n.Navigator();near=(.7,.98,.8);far=(.6,.6,.7)
+  self.assertEqual([a.choose(near,far=far) for _ in range(3)],['confirm','confirm','creep'])
+  self.assertEqual(a.choose(near,far=far,looming=True),'right')
+  self.assertEqual(a.choose(near,far=far),'confirm')
+ def test_uncertainty_commits_to_scan_not_forward(self):
+  a=n.Navigator();self.assertEqual(a.choose((.1,.4,.91),far=(.1,.3,.5)),'right')
+  self.assertEqual([a.choose((.8,.4,.3) if i%2 else (.1,.4,.91)) for i in range(25)],['right']*25)
+  self.assertEqual(a.choose((.8,.999,.3),far=(.8,.999,.3)),'confirm');self.assertEqual(a.choose((.8,.999,.3),far=(.8,.999,.3)),'forward')
+  self.assertEqual(a.choose((.8,.4,.3)),'left')
  def test_side_and_flow(self):
-  a=n.Navigator();self.assertEqual(a.choose((.1,.4,.91)),'right');self.assertNotEqual(a.choose((.1,.999,.91),looming=True),'forward')
+  a=n.Navigator();self.assertEqual(a.choose((.1,.4,.91)),'right');self.assertNotIn(a.choose((.1,.999,.91),looming=True),('forward','creep'))
  def test_invalid_is_stop(self):
   a=n.Navigator();a.choose((.1,.999,.1));self.assertEqual(a.choose(None,False),'stop');self.assertEqual(a.choose((.1,.999,.1)),'confirm')
  def test_real_embedded_logits(self):
-  z=n.infer([63]*(n.WIDTH*n.HEIGHT));self.assertEqual(len(z),8);p=n.clearance_scores([63]*(n.WIDTH*n.HEIGHT));self.assertTrue(all(0<=v<=1 for v in p))
+  x=[63]*(n.WIDTH*n.HEIGHT);z=n.infer(x);self.assertEqual(len(z),27)
+  near,far=n.navigation_scores(x);self.assertTrue(all(0<=f<=p<=1 for p,f in zip(near,far)))
   self.assertNotEqual(z,n.infer([i%128 for i in range(n.WIDTH*n.HEIGHT)]))
  def test_fast_kernel_exact_parity(self):
   f=n.FastInference();r=random.Random(441)
@@ -62,5 +71,7 @@ class NavigatorTest(unittest.TestCase):
    m=n.Motors()
    with self.assertRaises(KeyboardInterrupt):m.pulse('forward')
    self.assertEqual(m.lp.percent,0);self.assertEqual(m.rp.percent,0);self.assertLessEqual(m.lp.peak,35)
+   waits=[];m.time=types.SimpleNamespace(sleep_ms=waits.append);m.pulse('creep')
+   self.assertEqual(waits,[min(n.CREEP_MS,n.PULSE_MS),n.SETTLE_MS]);self.assertEqual(m.lp.percent,0);self.assertEqual(m.rp.percent,0)
 
 if __name__=='__main__':unittest.main()
